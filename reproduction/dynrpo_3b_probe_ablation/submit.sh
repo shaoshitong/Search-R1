@@ -20,5 +20,6 @@ flock -n 8
 queued=$(squeue -u "$USER" -h --name=dynrpo3-ablate -o '%i')
 test -z "$queued" || { echo 'Already queued or running';exit 2; }
 flock -n "$root/writer.lock" true
-jid=$(sbatch --parsable -p "$part" --nodes=1 --ntasks=1 --gres=gpu:1 --cpus-per-task=8 --mem=64G --time="$minutes" --export=NONE --job-name=dynrpo3-ablate --output="$root/logs/%j.log" --error="$root/logs/%j.log" "$code/debug.sh" "$root" "$stage" "$code" "$minutes")
+marker=$(sha256sum "$root/login-shared-marker" |cut -d' ' -f1)
+jid=$(sbatch --parsable -p "$part" --nodes=1 --ntasks=1 --gres=gpu:1 --cpus-per-task=8 --mem=64G --time="$minutes" --export=NONE --job-name=dynrpo3-ablate --output="$root/logs/%j.log" --error="$root/logs/%j.log" "$code/debug.sh" "$root" "$stage" "$code" "$minutes" "$marker")
 echo "$(date -Is) $jid $stage $code $part $minutes" |tee -a "$root/logs/submissions.txt"

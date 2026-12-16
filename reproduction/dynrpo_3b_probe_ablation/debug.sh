@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "failed line=$LINENO code=$? stage=${stage:-entry}" >&2' ERR
 umask 077
 export QDP_OUT="${1:?output required}"
 stage=${2:?stage required}
@@ -9,10 +10,14 @@ export QDP_LIMIT=$((60 * ${4:-30}))
 test "$SLURM_JOB_NUM_NODES" = 1
 cd "$QDP_SRC"
 sha256sum -c SHA256SUMS
-test "$(findmnt -T "$QDP_OUT" -n -o FSTYPE)" = nfs
+echo "checking shared mount $(hostname) $(date -Is)"
+findmnt -T "$QDP_OUT" -n -o TARGET,SOURCE,FSTYPE || true
+stat -f -c 'filesystem type %T' "$QDP_OUT" || true
+[[ "$QDP_OUT" == /data/user/"$USER"/experiments/dynrpo-3b-probe-ablation-* ]]
+test "$5" = "$(sha256sum "$QDP_OUT/login-shared-marker" |cut -d' ' -f1)"
 test -w "$QDP_OUT" && test -s "$QDP_OUT/login-shared-marker"
 cat "$QDP_OUT/login-shared-marker"
-findmnt -T "$QDP_OUT" -n -o TARGET,SOURCE,FSTYPE
+echo "shared compute $(hostname) $(date -Is) $5" > "$QDP_OUT/logs/shared-$SLURM_JOB_ID.ok"
 df -h "$QDP_OUT"
 echo "start $(date -Is) $(hostname) $SLURM_JOB_ID $stage $QDP_SRC gpu=${CUDA_VISIBLE_DEVICES:-unset}"
 exec 7>"$QDP_OUT/writer.lock"
