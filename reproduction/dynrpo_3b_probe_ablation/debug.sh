@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+export QDP_OUT="${1:?output required}"
+stage=${2:?stage required}
+export QDP_SRC="${3:?source required}"
+test "$SLURM_JOB_PARTITION" = debug
+test "$SLURM_JOB_NUM_NODES" = 1
+cd "$QDP_SRC"
+sha256sum -c SHA256SUMS
+test "$(findmnt -T "$QDP_OUT" -n -o FSTYPE)" = nfs
+test -w "$QDP_OUT" && test -s "$QDP_OUT/login-shared-marker"
+cat "$QDP_OUT/login-shared-marker"
+findmnt -T "$QDP_OUT" -n -o TARGET,SOURCE,FSTYPE
+df -h "$QDP_OUT"
+echo "start $(date -Is) $(hostname) $SLURM_JOB_ID $stage $QDP_SRC gpu=${CUDA_VISIBLE_DEVICES:-unset}"
+exec 7>"$QDP_OUT/writer.lock"
+flock -n 7 || exit 82
+base=/data/user/jxu957/experiments/dynrpo-prefix5-thread5-20261017-r4
+py="$base/env/bin/python"
+export PATH="$base/env/bin:/usr/local/cuda/bin:$PATH"
+export HF_HOME="$QDP_OUT/cache/hf" XDG_CACHE_HOME="$QDP_OUT/cache" TMPDIR="$QDP_OUT/tmp" TORCH_HOME="$QDP_OUT/cache/torch"
+export TRITON_CACHE_DIR="$QDP_OUT/cache/triton" TORCHINDUCTOR_CACHE_DIR="$QDP_OUT/cache/inductor"
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 TOKENIZERS_PARALLELISM=false
+export OMP_NUM_THREADS=5 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=2 PYTHONUNBUFFERED=1 PYTHONHASHSEED=17
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
+export PYTHONPATH="$QDP_SRC"
+export C_INCLUDE_PATH=/data/user/jxu957/experiments/qprobe-teacher-warmup200-20261014/bootstrap-tools/python-dev/usr/include/python3.10
+unset RAY_ADDRESS HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+mkdir -p "$QDP_OUT"/{cache,tmp,results,data}
+export QDP_T0="$(date +%s)"
+"$py" -u -c 'import torch; assert torch.cuda.device_count()==1, torch.cuda.device_count();print("GPU",torch.__version__,torch.cuda.get_device_name(0),torch.cuda.mem_get_info())'
+case "$stage" in
+  collect)
+    if ! test -s "$QDP_OUT/data/prepared.json"; then "$py" -u data3.py; fi
+    if ! test -s "$QDP_OUT/data/fixed-ready.json"; then "$py" -u fixed.py; fi
+    ;;
+  features)
+    "$py" -u features.py ;;
+  fit)
+    "$py" -u fit.py ;;
+  *) exit 24 ;;
+esac
+echo "stage-success $stage $(date -Is)"
