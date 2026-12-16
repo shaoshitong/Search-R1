@@ -3,7 +3,7 @@ import os, time, json, hashlib, gzip, collections, gc
 from pathlib import Path
 
 ROOT = Path(os.environ["QDP_OUT"])
-BASE = ROOT.parent
+BASE = Path('/data/user/jxu957/experiments')
 ASSETS = BASE/'topd-20261008'
 MODEL = ASSETS/'runtime/assets/qwen2.5-3b-instruct-aa8e725'
 TEACHER = BASE/'qprobe-teacher-warmup200-sigma3-20261015'
