@@ -36,7 +36,9 @@ case "$stage" in
     if ! test -s "$QDP_OUT/data/fixed-ready.json"; then "$py" -u fixed.py; fi
     ;;
   features)
-    "$py" -u features.py ;;
+    if ! test -s "$QDP_OUT/features/ready.json"; then "$py" -u features.py; fi
+    if test -s "$QDP_OUT/features/ready.json" && (( $(date +%s) - QDP_T0 < 1600 )); then "$py" -u fit.py; fi
+    ;;
   fit)
     "$py" -u fit.py ;;
   *) exit 24 ;;
