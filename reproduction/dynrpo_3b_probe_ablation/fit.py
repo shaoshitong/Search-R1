@@ -12,6 +12,7 @@ from reproduction.prefix20_group_joint100.loss import joint_loss
 
 R=ROOT/'results'
 DEVICE='cuda'
+BUDGET=int(os.environ.get('QDP_LIMIT','1800'))-70
 
 def elapsed():
     return time.time()-int(os.environ['QDP_T0'])
@@ -185,11 +186,11 @@ def main():
     for layer in ORDER:
         todo=pending(layer)
         if not todo:continue
-        if elapsed()+prediction[todo[0][0]]+20>1730:
+        if elapsed()+prediction[todo[0][0]]+20>BUDGET:
             log('time boundary, resume fit',remaining);return
         x=load_layer(layer,rows,digest)
         for name,seed,path in todo:
-            if elapsed()+prediction[name]>1730:
+            if elapsed()+prediction[name]>BUDGET:
                 log('time boundary, resume fit',remaining);return
             obj=fit_one(name,layer,seed,plans[seed],(x,q,p,y,qlens,i_test),components,check,info)
             prediction[name]=max(15,math.ceil(obj['training_s']*1.3))

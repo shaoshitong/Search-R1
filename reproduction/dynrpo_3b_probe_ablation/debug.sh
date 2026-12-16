@@ -4,7 +4,8 @@ umask 077
 export QDP_OUT="${1:?output required}"
 stage=${2:?stage required}
 export QDP_SRC="${3:?source required}"
-test "$SLURM_JOB_PARTITION" = debug
+case "$SLURM_JOB_PARTITION" in debug|acd_u|acd_ue) ;; *) exit 21;; esac
+export QDP_LIMIT=$((60 * ${4:-30}))
 test "$SLURM_JOB_NUM_NODES" = 1
 cd "$QDP_SRC"
 sha256sum -c SHA256SUMS
@@ -30,17 +31,23 @@ unset RAY_ADDRESS HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_pr
 mkdir -p "$QDP_OUT"/{cache,tmp,results,data}
 export QDP_T0="$(date +%s)"
 "$py" -u -c 'import torch; assert torch.cuda.device_count()==1, torch.cuda.device_count();print("GPU",torch.__version__,torch.cuda.get_device_name(0),torch.cuda.mem_get_info())'
-case "$stage" in
-  collect)
+if [[ "$stage" == collect || "$stage" == resume ]]; then
     if ! test -s "$QDP_OUT/data/prepared.json"; then "$py" -u data3.py; fi
     if ! test -s "$QDP_OUT/data/fixed-ready.json"; then "$py" -u fixed.py; fi
-    ;;
-  features)
-    if ! test -s "$QDP_OUT/features/ready.json"; then "$py" -u features.py; fi
-    if test -s "$QDP_OUT/features/ready.json" && (( $(date +%s) - QDP_T0 < 1600 )); then "$py" -u fit.py; fi
-    ;;
-  fit)
-    "$py" -u fit.py ;;
-  *) exit 24 ;;
-esac
-echo "stage-success $stage $(date -Is)"
+fi
+if [[ "$stage" == features || "$stage" == resume ]]; then
+    if test -s "$QDP_OUT/data/fixed-ready.json" && ! test -s "$QDP_OUT/features/ready.json" && (( $(date +%s) - QDP_T0 < QDP_LIMIT - 180 )); then
+        "$py" -u features.py
+    fi
+fi
+if [[ "$stage" == features || "$stage" == resume || "$stage" == fit ]]; then
+    if test -s "$QDP_OUT/features/ready.json" && (( $(date +%s) - QDP_T0 < QDP_LIMIT - 150 )); then
+        "$py" -u fit.py
+    fi
+fi
+if test -s "$QDP_OUT/results/complete.json"; then
+    "$py" -u summarize.py
+    echo "all-results-verified $(date -Is)"
+else
+    echo "stage-exit $stage $(date -Is) -- read receipts for remaining work"
+fi

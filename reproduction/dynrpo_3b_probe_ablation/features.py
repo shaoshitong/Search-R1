@@ -112,7 +112,7 @@ def run():
             total+=n
             log('forward',total,'width',w,'max_shared_error',maxdiff,'peak_GiB',round(torch.cuda.max_memory_allocated()/2**30,2))
             del chunk_out
-            if time.time()-int(os.environ['QDP_T0'])>1620 and total<len(rows):
+            if time.time()-int(os.environ['QDP_T0'])>int(os.environ.get('QDP_LIMIT','1800'))-120 and total<len(rows):
                 future.result()
                 log('time boundary, resume features');return
         if future is not None:future.result()

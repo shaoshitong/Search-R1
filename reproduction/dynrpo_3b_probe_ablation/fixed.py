@@ -108,6 +108,8 @@ def sample():
         if dst.exists():
             assert [x['qid'] for x in read(dst)['rows']]==[q['qid'] for q in test[start:start+64]]
             continue
+        if time.time()-int(os.environ['QDP_T0'])>int(os.environ.get('QDP_LIMIT','1800'))-140:
+            log('time boundary, resume fixed');return
         part=test[start:start+64]
         allrows=[dict(row=q,ids=[],mask=[],first=None,turns=[],sid=start*5+idx*5+j) for idx,q in enumerate(part) for j in range(5)]
         active=allrows
