@@ -23,3 +23,7 @@ bash submit.sh "$root" resume debug 30
 ```
 
 For a normal queue, substitute `acd_u 180` for `debug 30`. A single multiparty queue request can also specify `debug,acd_u,acd_ue 30`. The script requests exactly one GPU and rejects concurrent jobs for the task. Use `collect` for the diagnostic only, `features` for extraction and fitting, `fit` for fitting only, or `resume` to pick up any unfinished stage after the previous allocation ends. A time-boundary exit is not completion. The receipts in data, features and results and the final `tables/audit.json` are definitive. Recheck the Slurm terminal state. Keep all examples, raw trajectories, and features on shared storage. Only transfer aggregate tables, file checksums, and small job receipts.
+
+## Learning-rate check
+
+One of the three MLP fits at the common LR produced a constant test score. Keep every observation in the primary table. As a separate post-hoc sensitivity check, `lr_check.py` repeats all three L27 heads with the same three seeds and 500 steps, lowering both LR endpoints tenfold. It writes to a separate directory and never picks a winning LR per head. The `resume` stage runs it after the primary sweep when time permits. Use `lrcheck` after the primary receipt if necessary.

@@ -6,8 +6,8 @@ stage="${2:?stage}"
 part="${3:-debug}"
 minutes="${4:-30}"
 case "$part" in debug|debug,acd_u,acd_ue|debug,acd_u) [[ "$minutes" == 30 ]] ;; acd_u|acd_ue|acd_u,acd_ue) [[ "$minutes" =~ ^[1-9][0-9]*$ && "$minutes" -le 240 ]] ;; *) exit 21 ;; esac
-case "$stage" in collect|features|fit|resume) ;; *) exit 24;; esac
-test ! -e "$root/results/complete.json" || { echo "Fits complete";exit 0; }
+case "$stage" in collect|features|fit|resume|lrcheck) ;; *) exit 24;; esac
+test ! -e "$root/results/reduced-lr/complete.json" || { echo "Fits and robustness check complete";exit 0; }
 cd "$(dirname "$0")"
 code="$(pwd -P)"
 [[ "$code" == "$root"/releases/* && "$root" == /data/user/"$USER"/experiments/dynrpo-3b-probe-ablation-* ]]

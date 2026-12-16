@@ -52,7 +52,10 @@ if [[ "$stage" == features || "$stage" == resume || "$stage" == fit ]]; then
 fi
 if test -s "$QDP_OUT/results/complete.json"; then
     "$py" -u summarize.py
-    echo "all-results-verified $(date -Is)"
+    echo "main-results-verified $(date -Is)"
+    if [[ "$stage" == resume || "$stage" == lrcheck ]] && ! test -s "$QDP_OUT/results/reduced-lr/complete.json" && (( $(date +%s) - QDP_T0 < QDP_LIMIT - 160 )); then
+        "$py" -u lr_check.py
+    fi
 else
     echo "stage-exit $stage $(date -Is) -- read receipts for remaining work"
 fi
